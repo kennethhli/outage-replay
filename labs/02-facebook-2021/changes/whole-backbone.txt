@@ -1,0 +1,7 @@
+# same thing as break.sh, the 2021 command
+bb1 eth1 down
+bb1 eth2 down
+bb1 eth3 down
+bb2 eth1 down
+bb2 eth2 down
+bb2 eth3 down

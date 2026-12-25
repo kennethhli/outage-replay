@@ -40,11 +40,33 @@ second one for the rest:
 ./safeguard.sh off  # unhealthy DNS sites withdraw their route, like 2021
 ```
 
+## The pre-check
+
+`break.sh` runs with no checks, like 2021. `change.py` looks at a change first:
+
+```sh
+./change.py changes/whole-backbone.txt  # blocked, every DNS site would lose the data center
+./change.py changes/one-site.txt        # warning, needs --accept-risk to go ahead
+./change.py changes/one-link.txt        # allowed, there is another path
+```
+
+Add `--check` to look without changing anything, and use `./repair.sh` to undo.
+It asks the routers which ports are already down, so a change that is normally
+fine still gets blocked if it would cut the last path.
+
+The one-site warning is there for a reason. DNS keeps working through dns2, but
+edge1 still announces 10.50.0.0/16, so the ISP keeps sending it some of the
+website traffic and edge1 drops it. In one test only 7 of 20 users could load
+the site. `watch.py` can miss this because it only tests from one user.
+
+It only follows the cables. It does not check OSPF, BGP, or link capacity, and
+it only covers links inside the company.
+
 ## What is different from the real outage
 
 - One data center and two DNS sites, instead of a global network.
 - Meta has not published its health check rules or the exact command. The ones
   here are made up, with short timers so the outage takes seconds.
-- Meta's audit tool should have blocked the command but had a bug. This lab has
-  no audit tool yet.
+- Meta's audit tool should have blocked the command but had a bug. Meta has not
+  said how it worked, so `change.py` is my own version of the idea.
 - There is no remote access failure, traffic surge, or power problem.

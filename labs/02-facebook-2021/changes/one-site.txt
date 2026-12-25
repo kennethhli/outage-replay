@@ -1,0 +1,2 @@
+# cuts off dns1 but dns2 keeps working
+bb1 eth1 down
