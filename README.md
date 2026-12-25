@@ -8,8 +8,8 @@ the same way, add a safeguard, break it again, and compare.
 
 ## Roadmap
 
-- [ ] Get two routers talking BGP and look at the packets
-- [ ] Build a small Facebook-style network: a backbone, two DNS sites, an outside ISP
+- [x] Get two routers talking BGP and look at the packets
+- [x] Build a small Facebook-style network: a backbone, two DNS sites, an outside ISP
 - [ ] Break it on purpose, then try a fix and compare
 - [ ] Add a live map so you can watch it fail
 - [ ] Give an AI the logs and see if it can work out what happened

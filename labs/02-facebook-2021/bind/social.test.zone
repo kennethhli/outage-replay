@@ -1,0 +1,6 @@
+; only cache answers for 10 seconds so we don't wait forever to see the outage
+$TTL 10
+@    IN SOA ns.social.test. admin.social.test. ( 1 60 30 300 10 )
+     IN NS  ns.social.test.
+ns   IN A   10.50.53.53
+www  IN A   10.50.80.10

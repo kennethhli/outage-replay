@@ -1,0 +1,94 @@
+# user -- isp --+-- edge1 (dns1) -- bb1 --+
+#               |                    |    dc1 -- web
+#               +-- edge2 (dns2) -- bb2 --+
+name: facebook
+
+topology:
+  defaults:
+    # no management network, so traffic can't sneak around the lab links
+    network-mode: none
+  kinds:
+    frr:
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      sysctls:
+        net.ipv4.ip_forward: 1
+    linux:
+      image: ubuntu/bind9:9.20-26.04
+      entrypoint: /usr/sbin/named
+      user: root
+  nodes:
+    isp:
+      kind: frr
+      startup-config: isp/frr.conf
+      daemons: [bgpd]
+    edge1:
+      kind: frr
+      startup-config: edge1/frr.conf
+      daemons: [bgpd, ospfd]
+    edge2:
+      kind: frr
+      startup-config: edge2/frr.conf
+      daemons: [bgpd, ospfd]
+    bb1:
+      kind: frr
+      startup-config: bb1/frr.conf
+      daemons: [ospfd]
+    bb2:
+      kind: frr
+      startup-config: bb2/frr.conf
+      daemons: [ospfd]
+    dc1:
+      kind: frr
+      startup-config: dc1/frr.conf
+      daemons: [ospfd]
+    dns1:
+      kind: frr
+      startup-config: dns1/frr.conf
+      daemons: [bgpd]
+      binds: ["health.py:/lab/health.py:ro"]
+      exec: ["sh -c 'python3 /lab/health.py >/tmp/health.log 2>&1 &'"]
+    dns2:
+      kind: frr
+      startup-config: dns2/frr.conf
+      daemons: [bgpd]
+      binds: ["health.py:/lab/health.py:ro"]
+      exec: ["sh -c 'python3 /lab/health.py >/tmp/health.log 2>&1 &'"]
+    web:
+      kind: frr
+      startup-config: web/frr.conf
+      binds: ["web/index.html:/site/index.html:ro"]
+      exec: ["sh -c 'python3 -m http.server 80 -d /site >/tmp/web.log 2>&1 &'"]
+    user:
+      kind: frr
+      startup-config: user/frr.conf
+      binds: ["probe.py:/lab/probe.py:ro"]
+
+    # the BIND image can't set up its own network, so each one borrows
+    # the network of the container it's paired with
+    dns1-bind:
+      kind: linux
+      network-mode: container:dns1
+      cmd: -g -c /lab/site.conf
+      binds: ["bind:/lab:ro"]
+    dns2-bind:
+      kind: linux
+      network-mode: container:dns2
+      cmd: -g -c /lab/site.conf
+      binds: ["bind:/lab:ro"]
+    user-bind:
+      kind: linux
+      network-mode: container:user
+      cmd: -g -c /lab/resolver.conf
+      binds: ["bind:/lab:ro"]
+  links:
+    - endpoints: ["isp:eth1", "user:eth1"]
+    - endpoints: ["isp:eth2", "edge1:eth1"]
+    - endpoints: ["isp:eth3", "edge2:eth1"]
+    - endpoints: ["edge1:eth2", "bb1:eth1"]
+    - endpoints: ["edge2:eth2", "bb2:eth1"]
+    - endpoints: ["bb1:eth2", "bb2:eth2"]
+    - endpoints: ["bb1:eth3", "dc1:eth1"]
+    - endpoints: ["bb2:eth3", "dc1:eth2"]
+    - endpoints: ["dc1:eth3", "web:eth1"]
+    - endpoints: ["edge1:eth3", "dns1:eth1"]
+    - endpoints: ["edge2:eth3", "dns2:eth1"]
