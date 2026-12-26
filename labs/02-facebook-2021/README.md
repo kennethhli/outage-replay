@@ -54,13 +54,27 @@ Add `--check` to look without changing anything, and use `./repair.sh` to undo.
 It asks the routers which ports are already down, so a change that is normally
 fine still gets blocked if it would cut the last path.
 
-The one-site warning is there for a reason. DNS keeps working through dns2, but
-edge1 still announces 10.50.0.0/16, so the ISP keeps sending it some of the
-website traffic and edge1 drops it. In one test only 7 of 20 users could load
-the site. `watch.py` can miss this because it only tests from one user.
+The one-site change needs `--accept-risk` because it leaves no backup. If the
+other site fails too, everything is down.
 
 It only follows the cables. It does not check OSPF, BGP, or link capacity, and
 it only covers links inside the company.
+
+## The bug I found while testing
+
+Cutting off one site was supposed to be harmless, but only 7 of 20 users could
+still load the website. edge1 had lost the data center but kept announcing
+10.50.0.0/16, so the ISP kept sending it users and it dropped their traffic.
+`watch.py` said everything was fine because it only tested from one user.
+
+Two things fixed it:
+
+- The edges now also announce the website's own route, 10.50.80.0/24, but only
+  while OSPF has it. When edge1 loses it, the ISP sends everyone to edge2.
+- `watch.py` now loads the page as 20 different users.
+
+With one site cut off it is now 20 of 20, after a couple of seconds of failures
+while the routers catch up.
 
 ## What is different from the real outage
 

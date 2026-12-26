@@ -141,8 +141,7 @@ def main():
             return 1
         if cut_off:
             print(f"WARNING: {' and '.join(sorted(cut_off))} would lose the data center")
-            # the edges always announce the /16, so the ISP keeps sending some users to the cut off side
-            print("some users could lose the website too")
+            print("the other site takes over, but there's no backup left if that one fails too")
             if not check_only and not accept_risk:
                 print("nothing was changed, add --accept-risk to do it anyway")
                 return 1

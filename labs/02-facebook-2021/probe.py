@@ -3,7 +3,6 @@ import json
 import random
 import socket
 import struct
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 NAME = "www.social.test"
@@ -11,6 +10,7 @@ WEB_IP = "10.50.80.10"
 COMPANY_DNS = "10.50.53.53"
 RESOLVER = "127.0.0.1"
 TIMEOUT = 1
+USERS = [f"10.9.0.{n}" for n in range(101, 121)]
 
 
 def lookup(server):
@@ -28,9 +28,11 @@ def lookup(server):
     return reply_id == query_id and flags & 0xF == 0 and socket.inet_aton(WEB_IP) in reply
 
 
-def website():
-    with urllib.request.urlopen(f"http://{WEB_IP}/", timeout=TIMEOUT) as page:
-        return page.status == 200
+def website(user):
+    """load the page as one of the users"""
+    with socket.create_connection((WEB_IP, 80), TIMEOUT, source_address=(user, 0)) as s:
+        s.sendall(b"GET / HTTP/1.0\r\n\r\n")
+        return b" 200 " in s.recv(100)
 
 
 def works(test, *args):
@@ -40,10 +42,12 @@ def works(test, *args):
         return False
 
 
-with ThreadPoolExecutor() as pool:
+with ThreadPoolExecutor(len(USERS) + 2) as pool:
+    pages = [pool.submit(works, website, user) for user in USERS]
     results = {
         "dns_server": pool.submit(works, lookup, COMPANY_DNS),
         "name_lookup": pool.submit(works, lookup, RESOLVER),
-        "web_by_ip": pool.submit(works, website),
     }
-    print(json.dumps({name: r.result() for name, r in results.items()}))
+    answer = {name: r.result() for name, r in results.items()}
+    answer["web_users"] = [sum(page.result() for page in pages), len(pages)]
+    print(json.dumps(answer))

@@ -56,12 +56,14 @@ topology:
     web:
       kind: frr
       startup-config: web/frr.conf
-      binds: ["web/index.html:/site/index.html:ro"]
-      exec: ["sh -c 'python3 -m http.server 80 -d /site >/tmp/web.log 2>&1 &'"]
+      binds: ["web/index.html:/site/index.html:ro", "web/server.py:/lab/server.py:ro"]
+      exec: ["sh -c 'python3 /lab/server.py >/tmp/web.log 2>&1 &'"]
     user:
       kind: frr
       startup-config: user/frr.conf
       binds: ["probe.py:/lab/probe.py:ro"]
+      # lets this one container pretend to be a bunch of users, 10.9.0.96 to 10.9.0.127
+      exec: ["ip route add local 10.9.0.96/27 dev lo"]
 
     # the BIND image can't set up its own network, so each one borrows
     # the network of the container it's paired with
