@@ -11,7 +11,7 @@ the same way, add a safeguard, break it again, and compare.
 - [x] Get two routers talking BGP and look at the packets
 - [x] Build a small Facebook-style network: a backbone, two DNS sites, an outside ISP
 - [x] Break it on purpose, then try a fix and compare
-- [ ] Add a live map so you can watch it fail
+- [x] Add a live map so you can watch it fail
 - [ ] Give an AI the logs and see if it can work out what happened
 - [ ] Verizon/Cloudflare 2019 and Rogers 2022
 

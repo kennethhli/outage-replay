@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outage Replay: Facebook 2021</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f5f5f3; --card: #ffffff; --ink: #191919; --soft: #666666; --line: #dcdcd8;
+    --cable: #b4b4ae; --zone: #f8f8f6;
+    --dns: #257de0; --web: #f47230;
+    --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #101010; --card: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+      --cable: #5a5a5a; --zone: #1f1f1f;
+      --dns: #338ced; --web: #e76624;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  h1 { font-size: 14px; font-weight: 500; color: var(--soft); margin: 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+  .top { display: grid; gap: 14px; }
+  #headline { font-size: 26px; font-weight: 650; line-height: 1.2; margin: 2px 0; display: flex; gap: 10px; align-items: center; }
+  #why { color: var(--soft); min-height: 1.45em; }
+  .icon { flex: none; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 15px; display: grid; place-items: center; }
+  .icon.good { background: var(--good); } .icon.bad { background: var(--bad); }
+  .icon.warn { background: var(--warn); color: #191919; } .icon.none { background: var(--soft); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; font-weight: 550; color: var(--ink); background: var(--card); border: 1px solid var(--cable); border-radius: 7px; padding: 7px 13px; cursor: pointer; }
+  button:hover:enabled { border-color: var(--ink); }
+  button:focus-visible { outline: 3px solid var(--dns); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.danger { background: #c22f30; border-color: #c22f30; color: #fff; }
+  button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+
+  #map { display: block; width: 100%; height: auto; }
+  #map text { fill: var(--ink); font-size: 15px; text-anchor: middle; }
+  #map .name { font-weight: 650; }
+  #map .small { fill: var(--soft); font-size: 12.5px; }
+  .zone { fill: var(--zone); stroke: var(--line); }
+  .box { fill: var(--card); stroke: var(--cable); stroke-width: 1.5; }
+  .box.bad { stroke: var(--bad); stroke-width: 2.5; } .box.warn { stroke: var(--warn); stroke-width: 2.5; }
+  .cable { stroke: var(--cable); stroke-width: 1.5; }
+  .cable.down { stroke: var(--bad); stroke-width: 2; stroke-dasharray: 5 6; }
+  .flow { fill: none; stroke-width: 3; stroke-linejoin: round; opacity: .55; }
+  .flow.dns { stroke: var(--dns); } .flow.web { stroke: var(--web); }
+  .packet.dns { fill: var(--dns); } .packet.web { fill: var(--web); }
+  .badge { fill: var(--bad); } #map .onbadge { fill: #fff; font-size: 12.5px; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .packet { display: none; } }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--soft); font-size: 13.5px; margin-top: 8px; }
+  .key { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+
+  .bottom { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; align-items: start; }
+  .stack { display: grid; gap: 14px; min-width: 0; }
+  .lane { display: grid; grid-template-columns: 118px 1fr 64px; gap: 10px; align-items: center; margin: 7px 0; font-size: 14px; }
+  .lane svg { width: 100%; height: 18px; display: block; background: var(--zone); border-radius: 3px; }
+  .lane b { text-align: right; font-variant-numeric: tabular-nums; }
+  .axis { display: flex; justify-content: space-between; margin: 0 74px 0 128px; color: var(--soft); font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: var(--soft); }
+  th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td code { font-size: 13px; }
+  #events { list-style: none; margin: 0; padding: 0; height: 330px; overflow: auto; font-size: 14px; }
+  #events li { display: grid; grid-template-columns: 66px 18px 1fr; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  #events time { color: var(--soft); font-variant-numeric: tabular-nums; }
+  #events .good { color: var(--good); } #events .bad { color: var(--bad); } #events .action { color: var(--dns); }
+  @media (max-width: 860px) { .bottom { grid-template-columns: 1fr; } main { padding: 10px; } #events { height: 240px; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="card top">
+    <div>
+      <h1>Outage Replay: Facebook, October 2021</h1>
+      <div id="headline" role="status"><span class="icon none">…</span><span>Connecting</span></div>
+      <div id="why"></div>
+    </div>
+    <div class="buttons">
+      <button class="danger" data-do="break">Run the 2021 command</button>
+      <button data-do="pre-check">Try it with the pre-check</button>
+      <button data-do="one-site">Cut off one site</button>
+      <button data-do="repair">Repair</button>
+      <button id="safeguard" aria-pressed="false">DNS safeguard: off</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <svg id="map" viewBox="0 0 1000 500" role="img" aria-label="Map of the network and the paths traffic is taking"></svg>
+    <div class="legend">
+      <span><i class="key" style="color:var(--dns)"></i>DNS traffic</span>
+      <span><i class="key" style="color:var(--web)"></i>website traffic</span>
+      <span><i class="key" style="color:var(--bad);border-top-style:dashed"></i>link is down</span>
+      <span>Paths come from the routers' own routing tables</span>
+    </div>
+  </section>
+
+  <div class="bottom">
+    <div class="stack">
+      <section class="card">
+        <h2>Last 2 minutes</h2>
+        <div id="lanes"></div>
+        <div class="axis"><span>2 min ago</span><span>now</span></div>
+      </section>
+      <section class="card">
+        <h2>What the ISP hears from Facebook (BGP)</h2>
+        <table>
+          <thead><tr><th>Route</th><th>From edge1</th><th>From edge2</th></tr></thead>
+          <tbody id="routes"></tbody>
+        </table>
+      </section>
+    </div>
+    <section class="card">
+      <h2>What happened</h2>
+      <ul id="events"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const PLACES = {
+  user: [75, 250, "users"], isp: [235, 250, "ISP"],
+  dns1: [425, 60, "dns1"], edge1: [425, 170, "edge1"], edge2: [425, 330, "edge2"], dns2: [425, 440, "dns2"],
+  bb1: [625, 170, "bb1"], bb2: [625, 330, "bb2"], dc1: [780, 250, "dc1"], web: [920, 250, "website"],
+};
+const SMALL = { user: "20 people", isp: "the internet", edge1: "edge router", edge2: "edge router",
+  bb1: "backbone", bb2: "backbone", dc1: "data center", web: "server" };
+const SITE_TEXT = { announced: "route announced", withdrawn: "route withdrawn", "last resort": "last resort route" };
+const ROUTES = { "10.50.0.0/16": "whole company", "10.50.53.0/24": "DNS servers", "10.50.80.0/24": "website" };
+const LANES = [
+  ["dns_route", "DNS route", s => s.dns_route ? "good" : "bad", s => s.dns_route ? "ok" : "gone"],
+  ["dns_server", "DNS servers", s => s.dns_server ? "good" : "bad", s => s.dns_server ? "ok" : "fail"],
+  ["name_lookup", "name lookup", s => s.name_lookup ? "good" : "bad", s => s.name_lookup ? "ok" : "fail"],
+  ["web_users", "website", s => s.web_users[0] === s.web_users[1] ? "good" : s.web_users[0] ? "warn" : "bad", s => s.web_users.join("/")],
+];
+const ICONS = { good: "✓", bad: "✕", warn: "!", none: "…", action: "▸" };
+const WINDOW = 120;
+const $ = id => document.getElementById(id);
+const safe = text => String(text).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
+
+function summary(lab) {
+  const { dns_server, name_lookup, web_users: [ok, total] } = lab.checks;
+  const cut = lab.links.some(l => !l.up);
+  if (!name_lookup) return ["bad", "Facebook is gone from the internet",
+    "The DNS servers are still running, but nobody has a route to them"];
+  if (!dns_server) return ["bad", "DNS can't be reached",
+    "Lookups only work until the saved answers expire, about 10 seconds"];
+  if (ok === 0) return ["bad", "The website is down, but DNS still answers",
+    "The website can't be reached without the backbone"];
+  if (ok < total) return ["warn", `${ok} of ${total} users can load the website`, "The routers are still finding a new path"];
+  return cut ? ["good", "Everything still works", "Part of the backbone is down and traffic is going around it"]
+             : ["good", "Everything works", "Users can find the website and load it"];
+}
+
+function setHeadline([level, title, why]) {
+  const html = `<span class="icon ${level}">${ICONS[level]}</span><span>${safe(title)}</span>`;
+  // only touch it when it changes so screen readers don't repeat it every second
+  if ($("headline").dataset.html !== html) { $("headline").innerHTML = html; $("headline").dataset.html = html; }
+  $("why").textContent = why;
+}
+
+// slide the two kinds of traffic apart so they don't cover each other
+function flowPath(nodes, side) {
+  const spots = nodes.map(n => PLACES[n]);
+  return spots.map(([x, y], i) => {
+    const near = [];
+    if (i) near.push([spots[i - 1], [x, y]]);
+    if (i < spots.length - 1) near.push([[x, y], spots[i + 1]]);
+    let dx = 0, dy = 0;
+    for (const [a, b] of near) {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      dx -= (b[1] - a[1]) / length; dy += (b[0] - a[0]) / length;
+    }
+    const size = Math.hypot(dx, dy) || 1;
+    return `${i ? "L" : "M"}${(x + dx / size * side).toFixed(1)} ${(y + dy / size * side).toFixed(1)}`;
+  }).join(" ");
+}
+
+let drawn = "";
+function drawMap(lab) {
+  // redrawing restarts the moving dots, so only do it when something changed
+  const key = JSON.stringify([lab.links, lab.flows, lab.sites]);
+  if (key === drawn) return;
+  drawn = key;
+  let out = `<rect class="zone" x="345" y="8" width="645" height="484" rx="14"/>
+    <text class="small" x="905" y="32">Facebook's network</text>`;
+  for (const { ends: [a, b], up } of lab.links) {
+    const [x1, y1] = PLACES[a], [x2, y2] = PLACES[b];
+    out += `<line class="cable ${up ? "" : "down"}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
+  const drops = {};
+  for (const [name, side] of [["dns", -5], ["web", 5]]) {
+    for (const { nodes, arrives } of lab.flows[name]) {
+      const d = flowPath(nodes, side);
+      const seconds = (nodes.length - 1) * 0.7;
+      out += `<path class="flow ${name}" d="${d}"/>`;
+      for (let i = 0; i < nodes.length - 1; i++)
+        out += `<circle class="packet ${name}" r="5"><animateMotion dur="${seconds}s" begin="${-i * 0.7}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      if (!arrives) (drops[nodes.at(-1)] ??= new Set()).add(name === "dns" ? "DNS" : "website");
+    }
+  }
+  for (const [id, [x, y, name]] of Object.entries(PLACES)) {
+    const site = lab.sites[id];
+    const level = drops[id] || site === "withdrawn" ? "bad" : site === "last resort" ? "warn" : "";
+    out += `<rect class="box ${level}" x="${x - 62}" y="${y - 25}" width="124" height="50" rx="8"/>
+      <text class="name" x="${x}" y="${y - 3}">${name}</text>
+      <text class="small" x="${x}" y="${y + 15}">${site ? SITE_TEXT[site] : SMALL[id]}</text>`;
+  }
+  for (const [id, kinds] of Object.entries(drops)) {
+    const [x, y] = PLACES[id];
+    const text = `✕ ${[...kinds].join(" + ")} dropped`;
+    const width = text.length * 7 + 14;
+    // top half of the map gets it below the box, bottom half above, so it stays off the cables
+    const top = y < 250 ? y + 31 : y - 53;
+    out += `<rect class="badge" x="${x - 20}" y="${top}" width="${width}" height="22" rx="11"/>
+      <text class="onbadge" x="${x - 20 + width / 2}" y="${top + 15}">${text}</text>`;
+  }
+  $("map").innerHTML = out;
+}
+
+function drawLanes(history, now) {
+  const recent = history.filter(s => now - s.time < WINDOW);
+  $("lanes").innerHTML = LANES.map(([, label, level, value]) => {
+    const cells = recent.map((s, i) => {
+      const end = i + 1 < recent.length ? recent[i + 1].time : now;
+      // a long gap means the lab was off, leave it blank
+      const x = WINDOW - (now - s.time), width = Math.min(end - s.time, 6) + 0.1;
+      return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="18" fill="var(--${level(s)})"><title>${clock(s.time)} ${label}: ${value(s)}</title></rect>`;
+    }).join("");
+    const last = recent.at(-1);
+    return `<div class="lane"><span>${label}</span><svg viewBox="0 0 ${WINDOW} 18" preserveAspectRatio="none" aria-hidden="true">${cells}</svg><b>${last ? value(last) : "–"}</b></div>`;
+  }).join("");
+}
+
+function drawRoutes(routes) {
+  $("routes").innerHTML = Object.entries(ROUTES).map(([prefix, label]) => {
+    const cell = edge => edge in routes[prefix] ? `AS path <code>${safe(routes[prefix][edge])}</code>` : "✕ no route";
+    return `<tr><td><code>${prefix}</code><br>${label}</td><td>${cell("edge1")}</td><td>${cell("edge2")}</td></tr>`;
+  }).join("");
+}
+
+let events = "";
+function drawEvents(list) {
+  const html = list.map(e => `<li><time>${clock(e.time)}</time><span class="${e.level}">${ICONS[e.level]}</span><span>${safe(e.text)}</span></li>`).join("")
+    || "<li style='display:block'>Nothing yet, press a button to start</li>";
+  if (html !== events) $("events").innerHTML = events = html;
+}
+
+let running = false, ready = false;
+function setButtons() {
+  for (const b of document.querySelectorAll("button")) b.disabled = running || !ready;
+}
+
+async function refresh() {
+  try {
+    const state = await (await fetch("/api/state")).json();
+    ready = Boolean(state.lab);
+    if (state.lab) {
+      setHeadline(summary(state.lab));
+      drawMap(state.lab);
+      drawRoutes(state.lab.routes);
+      $("safeguard").setAttribute("aria-pressed", state.lab.safeguard);
+      $("safeguard").textContent = `DNS safeguard: ${state.lab.safeguard ? "on" : "off"}`;
+    } else {
+      setHeadline(["none", "Waiting for the lab", `${state.problem}, the map will fill in once it's up`]);
+      $("map").innerHTML = $("routes").innerHTML = drawn = "";
+    }
+    drawLanes(state.history, state.now);
+    drawEvents(state.events);
+  } catch {
+    ready = false;
+    setHeadline(["none", "The map stopped updating", "Start ./map.py again, this page will reconnect"]);
+  }
+  setButtons();
+  setTimeout(refresh, 500);
+}
+
+async function press(name) {
+  running = true;
+  setButtons();
+  try { await fetch(`/api/do/${name}`, { method: "POST", headers: { "X-Outage-Map": "1" } }); } catch {}
+  running = false;
+  setButtons();
+}
+for (const b of document.querySelectorAll("[data-do]")) b.onclick = () => press(b.dataset.do);
+$("safeguard").onclick = () => press($("safeguard").getAttribute("aria-pressed") === "true" ? "safeguard-off" : "safeguard-on");
+refresh();
+</script>
+</body>
+</html>

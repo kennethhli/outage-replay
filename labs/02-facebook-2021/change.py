@@ -27,11 +27,15 @@ class ChangeError(Exception):
     pass
 
 
-def load_links(text):
-    """get the company's links out of the topology file"""
+def all_links(text):
+    """get every link out of the topology file"""
     pattern = r'endpoints: \["(\w+):(\w+)", "(\w+):(\w+)"\]'
-    links = [((a, a_port), (b, b_port)) for a, a_port, b, b_port in re.findall(pattern, text)]
-    return [link for link in links if not OUTSIDE & {link[0][0], link[1][0]}]
+    return [((a, a_port), (b, b_port)) for a, a_port, b, b_port in re.findall(pattern, text)]
+
+
+def load_links(text):
+    """just the company's links"""
+    return [link for link in all_links(text) if not OUTSIDE & {link[0][0], link[1][0]}]
 
 
 def load_steps(text, links):

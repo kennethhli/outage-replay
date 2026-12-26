@@ -30,8 +30,14 @@ Start the lab from the top folder of the project:
 ./clab.sh deploy -t labs/02-facebook-2021/topology.clab.yml
 ```
 
-Then, from this folder, leave `./watch.py` running in one terminal and use a
-second one for the rest:
+Then, from this folder, start the live map and open http://localhost:8080:
+
+```sh
+./map.py
+```
+
+The buttons on the page break and repair the lab. To do it all from the
+terminal instead, leave `./watch.py` running and use a second one for the rest:
 
 ```sh
 ./break.sh          # shut down the backbone
@@ -39,6 +45,19 @@ second one for the rest:
 ./safeguard.sh on   # unhealthy DNS sites stay reachable as a last resort
 ./safeguard.sh off  # unhealthy DNS sites withdraw their route, like 2021
 ```
+
+## The live map
+
+`map.py` reads the routers about once a second and only needs Python. The paths
+on the map come from following each router's real routing table, one hop at a
+time, starting from the users. If a router has no way forward, the map marks
+where the traffic gets dropped.
+
+It shows the way there, not the way back. Whether things actually work comes
+from real DNS lookups and page loads, the same ones `watch.py` does.
+
+It only listens on this computer, and the buttons can only run the scripts in
+this folder.
 
 ## The pre-check
 
