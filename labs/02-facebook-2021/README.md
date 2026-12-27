@@ -27,8 +27,11 @@ user -- isp --+-- edge1 -- bb1 --+
 Start the lab from the top folder of the project:
 
 ```sh
-./clab.sh deploy -t labs/02-facebook-2021/topology.clab.yml
+./clab.sh deploy --reconfigure -t labs/02-facebook-2021/topology.clab.yml
 ```
+
+`--reconfigure` matters. Without it, Containerlab reuses the router configs from
+last time and ignores any edits.
 
 Then, from this folder, start the live map and open http://localhost:8080:
 
@@ -78,6 +81,53 @@ other site fails too, everything is down.
 
 It only follows the cables. It does not check OSPF, BGP, or link capacity, and
 it only covers links inside the company.
+
+## The AI investigator
+
+`investigate.py` gives a local AI the router logs and asks what broke. It needs
+[Ollama](https://ollama.com) running (`ollama serve`) and the model
+(`ollama pull qwen3.5:9b`).
+
+```sh
+./investigate.py             # explain what's wrong right now
+./investigate.py --evidence  # see exactly what the AI gets to see
+./score.py                   # grade it on twelve saved cases, no lab needed
+```
+
+The AI can't run anything. The script runs a fixed list of read-only commands,
+numbers every line, and the AI has to point at the lines that back up its
+answer. If it points at a line that doesn't exist, the script says so.
+
+`score.py` compares its answers with what I actually broke. Some of the failures
+look the same to a user on purpose. A crashed web server also makes both DNS
+sites withdraw, so answering "it's the backbone" every time doesn't work. Each
+one is asked twice, with and without the commands people typed on the routers,
+since a log that shows the command makes it easier to spot.
+
+There are 3 points per answer: the cause, which devices, and what the DNS sites
+were doing.
+
+| Cases | Score | Right cause | Always guessing Facebook 2021 |
+|---|---|---|---|
+| 6 I used while writing the prompt | 34 of 36 | 12 of 12 | 10 of 36 |
+| 6 I kept out of the tuning | 29 of 36 | 8 of 12 | 6 of 36 |
+
+The second row is the fairer one. The only thing I changed because of those
+cases was a bug where an answer never ended. I left the mistakes alone:
+
+- It called one frozen DNS program a bad cable.
+- When one edge filtered the DNS route and the commands were hidden, it said
+  nothing was wrong, because users were still fine.
+- It blamed the web server when the port in front of it was shut down.
+
+So it's a decent first guess, not something to act on without checking. Scores
+can move a little between runs.
+
+What helped the most was making it list what looks abnormal before it explains
+anything. When it explained first, it said the DNS tests passed right after
+reading that they failed. Those lines also have to be exact copies of the
+evidence, because once it started arguing with itself in there and never
+stopped.
 
 ## The bug I found while testing
 
