@@ -2,9 +2,13 @@
 
 Rebuilding famous internet outages on my laptop to see what would have stopped them.
 
-In 2021, Facebook disappeared from the internet for hours. This project recreates
-that outage with real routing protocols running in containers: break the network
-the same way, add a safeguard, break it again, and compare.
+Each lab recreates an outage with real routing protocols running in containers:
+break the network the same way, add a safeguard, break it again, and compare.
+
+- [Facebook 2021](labs/02-facebook-2021): one bad command took down the backbone,
+  and DNS went with it
+- [Verizon and Cloudflare 2019](labs/03-verizon-2019): a small network's bad
+  routes pulled in traffic meant for some of the biggest sites
 
 ## Roadmap
 
@@ -13,7 +17,8 @@ the same way, add a safeguard, break it again, and compare.
 - [x] Break it on purpose, then try a fix and compare
 - [x] Add a live map so you can watch it fail
 - [x] Give an AI the logs and see if it can work out what happened
-- [ ] Verizon/Cloudflare 2019 and Rogers 2022
+- [x] Verizon/Cloudflare 2019, and test which fixes would have stopped it
+- [ ] Rogers 2022
 
 ## Tools
 
