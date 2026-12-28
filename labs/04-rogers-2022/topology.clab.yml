@@ -1,0 +1,99 @@
+#              internet --- feed (200,000 routes)
+#             /        \
+#         dist1        dist2 . . . . separate management
+#           | \        / |           network, off at first
+#           |   \    /   |                    :
+#           |   /    \   |                    :
+#         core1        core2                  :
+#           |            |                    :
+#           +--- access -+--- user            :
+#           +--- phone --+                    :
+#           +--- ops ----+ . . . . . . . . . .:
+name: rogers
+
+topology:
+  defaults:
+    # Containerlab's own management network would give the engineers a secret way in
+    network-mode: none
+  kinds:
+    frr:
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      sysctls:
+        net.ipv4.ip_forward: 1
+        net.ipv4.conf.all.rp_filter: 0
+        net.ipv4.conf.default.rp_filter: 0
+        # keep trying to reconnect every second, normally it waits longer each time
+        # with that, the core sometimes got lucky and stayed up a lot longer
+        net.ipv4.tcp_syn_linear_timeouts: 60
+      daemons: [bgpd, ospfd]
+  nodes:
+    feed:
+      kind: linux
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      entrypoint: python3
+      cmd: /lab/feed.py
+      binds: ["feed/feed.py:/lab/feed.py:ro"]
+      exec: ["ip address add 198.51.100.2/24 dev eth1"]
+    internet:
+      kind: frr
+      startup-config: internet/frr.conf
+      binds: ["server.py:/lab/server.py:ro"]
+      exec: ["sh -c 'python3 /lab/server.py 80 >/tmp/web.log 2>&1 &'"]
+    dist1:
+      kind: frr
+      startup-config: dist1/frr.conf
+      binds: ["dist1/sshd.conf:/etc/ssh/sshd_config.d/lab.conf:ro"]
+      # the management ports start off. a shutdown line in the router config isn't
+      # enough, the ports get plugged in after that and come up anyway
+      exec: ["ip link set eth4 down"]
+    dist2:
+      kind: frr
+      startup-config: dist2/frr.conf
+      exec: ["ip link set eth4 down"]
+    core1:
+      kind: frr
+      startup-config: core1/frr.conf
+      # plenty for 2,000 routes, nowhere near enough for 200,000
+      memory: 120Mb
+      binds: ["core/crash.py:/lab/crash.py:ro", "core/start.sh:/usr/lib/frr/docker-start:ro"]
+      exec: ["sh -c 'python3 /lab/crash.py >/tmp/crash.log 2>&1 &'"]
+    core2:
+      kind: frr
+      startup-config: core2/frr.conf
+      memory: 120Mb
+      binds: ["core/crash.py:/lab/crash.py:ro", "core/start.sh:/usr/lib/frr/docker-start:ro"]
+      exec: ["sh -c 'python3 /lab/crash.py >/tmp/crash.log 2>&1 &'"]
+    access:
+      kind: frr
+      startup-config: access/frr.conf
+    phone:
+      kind: frr
+      startup-config: phone/frr.conf
+      binds: ["server.py:/lab/server.py:ro"]
+      exec: ["sh -c 'python3 /lab/server.py 911 >/tmp/phone.log 2>&1 &'"]
+    ops:
+      kind: frr
+      startup-config: ops/frr.conf
+      binds: ["probe.py:/lab/probe.py:ro"]
+      exec: ["ip link set eth3 down", "ip link set eth4 down"]
+    user:
+      kind: frr
+      startup-config: user/frr.conf
+      binds: ["probe.py:/lab/probe.py:ro"]
+  links:
+    - endpoints: ["internet:eth1", "dist1:eth1"]
+    - endpoints: ["internet:eth2", "dist2:eth1"]
+    - endpoints: ["feed:eth1", "internet:eth3"]
+    - endpoints: ["dist1:eth2", "core1:eth1"]
+    - endpoints: ["dist1:eth3", "core2:eth1"]
+    - endpoints: ["dist2:eth2", "core1:eth2"]
+    - endpoints: ["dist2:eth3", "core2:eth2"]
+    - endpoints: ["core1:eth3", "access:eth1"]
+    - endpoints: ["core2:eth3", "access:eth2"]
+    - endpoints: ["core1:eth4", "phone:eth1"]
+    - endpoints: ["core2:eth4", "phone:eth2"]
+    - endpoints: ["core1:eth5", "ops:eth1"]
+    - endpoints: ["core2:eth5", "ops:eth2"]
+    - endpoints: ["access:eth3", "user:eth1"]
+    - endpoints: ["ops:eth3", "dist1:eth4"]
+    - endpoints: ["ops:eth4", "dist2:eth4"]

@@ -9,6 +9,8 @@ break the network the same way, add a safeguard, break it again, and compare.
   and DNS went with it
 - [Verizon and Cloudflare 2019](labs/03-verizon-2019): a small network's bad
   routes pulled in traffic meant for some of the biggest sites
+- [Rogers 2022](labs/04-rogers-2022): one deleted filter crashed the core, and the
+  engineers were locked out by the same outage
 
 ## Roadmap
 
@@ -18,7 +20,7 @@ break the network the same way, add a safeguard, break it again, and compare.
 - [x] Add a live map so you can watch it fail
 - [x] Give an AI the logs and see if it can work out what happened
 - [x] Verizon/Cloudflare 2019, and test which fixes would have stopped it
-- [ ] Rogers 2022
+- [x] Rogers 2022, and test which fixes would have helped
 
 ## Tools
 
